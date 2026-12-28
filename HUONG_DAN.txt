@@ -1,0 +1,58 @@
+GẮN METADATA IPHONE CHO ẢNH VÀ VIDEO
+
+Cách chạy
+  • Giải nén cả thư mục trước khi mở.
+  • Windows dùng chay.bat. macOS dùng chay_mac.command.
+  • Cần Python 3.9 trở lên có Tkinter. Khi cần, trình khởi động sẽ
+    tải Pillow để xử lý ảnh và tkinterdnd2 để kéo thả.
+  • Chỉ video cần FFmpeg và FFprobe. Có thể chép cả hai vào cùng
+    thư mục với chay.bat hoặc cài vào PATH.
+
+Xuất ảnh
+  1. Bấm “+ Thêm ảnh”, kéo thả file hoặc chọn “+ Thêm thư mục”.
+     Có thể xếp ảnh và video chung một danh sách.
+  2. Kiểm tra nơi lưu. Nếu chọn “Lưu cạnh file gốc”, kết quả nằm
+     trong thư mục con da_gan_iphone bên cạnh từng file gốc.
+  3. Chọn máy, iOS, ngày giờ, số bản và cách đặt tên. Bật “Cả lô
+     dùng chung một máy” để các bản dùng cùng mẫu máy và iOS.
+  4. Bấm “BẮT ĐẦU”. Bấm đúp vào một dòng để so sánh metadata gốc
+     và các bản xuất. Dùng “Kiểm tra file…” để mở file khác.
+
+Chọn máy và cập nhật
+  • Có iPhone 11 đến các máy mới nhất. Khi chọn máy, tool tự lấy bản
+    iOS mới nhất hợp với máy và ngày quay; bạn vẫn đổi được.
+  • Khi mở, tool kiểm tra bản mới và hỏi cập nhật. Có thể bấm “Kiểm
+    tra cập nhật”. Cài đặt được giữ, bản cũ nằm trong ban_cu.
+
+Những gì thay đổi
+  • Hỗ trợ ảnh tĩnh JPG, JPEG, PNG, WebP và HEIC. Khi không
+    chuyển sang JPG, ảnh giữ định dạng gốc,
+    hướng xoay EXIF, dữ liệu hình đã nén và hồ sơ màu ICC nếu có.
+    Hộp chọn MOV/MP4 chỉ áp dụng cho video.
+  • Bật “Chuyển tất cả ảnh sang JPG” để nén ảnh thành JPG. Vùng
+    trong suốt thành nền trắng. Ảnh vốn là JPG mà nén lại không
+    nhẹ hơn thì được giữ nguyên hình.
+  • Ngày file được đặt đúng bằng ngày giờ chụp / quay đã chọn.
+  • Nếu iOS đã chọn chưa phát hành vào ngày quay, tool báo ⚠ và
+    đổi sang bản mới nhất đã có lúc đó mà máy chạy được. Nếu ngày
+    giờ không thể khớp, tool báo lỗi trước khi chạy.
+  • “Cả lô dùng chung một máy” xếp giờ quay theo độ dài từng video
+    để không chồng nhau.
+  • Video HDR / Dolby Vision giữ nguyên thông tin màu. Vì vậy chữ ký
+    x265 (nếu có) trong video HDR không bị xoá, tool sẽ báo ⚠ còn.
+  • “Tắt tiếng video” bỏ hẳn luồng tiếng. Máy, iOS và ngày giờ vẫn
+    được ghi như bình thường.
+  • Video xuất xong luôn được đọc lại. File thiếu thời lượng hoặc
+    ghi sai metadata bị báo lỗi và xoá bản xuất; file gốc giữ nguyên.
+  • Mỗi bản xuất dùng EXIF mới gồm Apple, mẫu iPhone, phiên bản iOS,
+    HostComputer, 72 dpi, ngày giờ chụp, múi giờ, hướng và kích thước. EXIF cũ, gồm
+    cả GPS và thông số phơi sáng cũ, không được sao chép.
+  • Bật “Xoá thêm XMP, chú thích…” để bỏ các khối văn bản PNG,
+    XMP, chú thích JPEG và dữ liệu APP13 của JPEG. Khi tắt,
+    các khối này có thể còn chứa thông tin của file gốc.
+  • Chế độ kiểm tra sẽ mở lại ảnh và đối chiếu EXIF, định dạng,
+    hướng xoay, kích thước và kênh trong suốt.
+  • Không hỗ trợ ảnh động hay JPEG nhiều hình (MPF).
+    Một số trình xem ảnh chỉ hiện EXIF của JPEG và bỏ qua EXIF
+    trong PNG hoặc WebP. Metadata được mô phỏng theo các lựa chọn
+    trong ứng dụng, không xác nhận thiết bị chụp thực tế.

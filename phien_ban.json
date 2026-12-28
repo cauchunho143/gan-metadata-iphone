@@ -1,0 +1,15 @@
+{
+ "phien_ban": "1.0.0",
+ "bat_buoc": false,
+ "ghi_chu": "Bản phát hành đầu tiên trên GitHub: iPhone 11 đến máy mới nhất, tự chọn iOS hợp máy, tự cập nhật.",
+ "tep": {
+  "cap_nhat.py": "02bee12371f95ee2fc25e73a3db2f1c6b4f581da4b68832f2519c5121f55d58a",
+  "chay.bat": "aa907fc7a61646da67d9192b482527b0b92f065d4dea0dbcbad53ea7c6d5f2ca",
+  "chay_mac.command": "b914eca3b31c8bc2513d2e2df13d131103de3b29695e07ea23f9a988b15ae0c2",
+  "giao_dien_iphone.py": "525dd0b732e5081d3906301fc49d50ba88d781d3d37538ca775e4378634c7b30",
+  "HUONG_DAN.txt": "754b2fa896158e257473ebe458463cb575c849b18552074a7468aac091f09e62",
+  "README.md": "109973db027d7446ae58bd330d307509a5c689b26b3eb01dc19d18093955dc76",
+  "xu_ly_anh.py": "807ef60386eb9be29185401cf041363616225e3f2ba1e11def043bf0750945ad",
+  "xu_ly_meta.py": "5de56e6efae330bd20c3333718b3e07d6cd9845c041121108e3fd5b7f3d809c5"
+ }
+}
