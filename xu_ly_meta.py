@@ -16,7 +16,7 @@ import subprocess
 import sys
 import threading
 
-from xu_ly_anh import DUOI_ANH, la_anh, doc_anh, bao_cao_anh
+from xu_ly_anh import DUOI_ANH, la_anh, doc_anh, bao_cao_anh, thu_lai
 
 DUOI_VIDEO = (".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v")
 THU_MUC_TOOL = os.path.dirname(os.path.abspath(__file__))

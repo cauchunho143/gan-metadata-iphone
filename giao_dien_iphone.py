@@ -12,6 +12,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+import bieu_tuong
 import cap_nhat
 import xu_ly_meta as xl
 from xu_ly_anh import xuat_anh
@@ -53,8 +54,9 @@ COT = (("ten", "Tên file", 260), ("hinh", "Hình", 170), ("thiet_bi", "Thiết 
 class UngDung:
     def __init__(self, root):
         self.root = root
+        bieu_tuong.gan(root)
         root.title(f"Gắn metadata iPhone • Ảnh và video • v{cap_nhat.PHIEN_BAN}")
-        root.geometry("1000x960")
+        root.geometry("1000x1000")
         root.minsize(860, 720)
         self.ds_file = []           # đường dẫn ảnh / video theo thứ tự
         self.file_ra = {}            # đường dẫn gốc -> danh sách file đã xuất
@@ -63,6 +65,8 @@ class UngDung:
         self.dang_chay = False
         self.yeu_cau_dung = False
         self.bien = {}
+        self.ds_loi = []             # các bản chưa xuất được ở lô gần nhất
+        self.lo_loi = None           # (nơi lưu, cài đặt) của lô đó
         self.ban_moi = None          # thông tin bản mới trên GitHub
         self.dang_cap_nhat = False
         self.ffmpeg, self.ffprobe = xl.tim_lenh("ffmpeg"), xl.tim_lenh("ffprobe")
@@ -201,6 +205,7 @@ class UngDung:
             self.bang.delete(v)
             self.ds_file.remove(v)
             self.file_ra.pop(v, None)
+        self._dat_loi([d for d in self.ds_loi if d["vao"] in self.ds_file], self.lo_loi)
         self._dem()
 
     def xoa_het(self):
@@ -209,6 +214,7 @@ class UngDung:
         self.bang.delete(*self.bang.get_children())
         self.ds_file.clear()
         self.file_ra.clear()
+        self._dat_loi([], None)
         self._dem()
 
     # ---- xem metadata ----
@@ -435,10 +441,20 @@ class UngDung:
         self.nut_dung = ttk.Button(nut, text="■  DỪNG", style="To.TButton",
                                    command=self.dung, state="disabled")
         self.nut_dung.pack(side="left", padx=8)
+        self.nut_lai = ttk.Button(nut, text="Chạy lại file lỗi", command=self.chay_lai_loi, state="disabled")
+        self.nut_lai.pack(side="left")
         self.lbl_trang_thai = ttk.Label(nut, text="Sẵn sàng")
         self.lbl_trang_thai.pack(side="left", padx=10)
         self.nut_cap_nhat = ttk.Button(nut, text="Kiểm tra cập nhật", command=self.bam_cap_nhat)
         self.nut_cap_nhat.pack(side="right")
+
+        dem = ttk.Frame(k)
+        dem.pack(fill="x", pady=(8, 0))
+        self.lbl_dem_lo = {}
+        for ma, mau in (("ok", "#1a7f37"), ("loi", "#c00000"), ("con", "#555555")):
+            self.lbl_dem_lo[ma] = tk.Label(dem, font=("Segoe UI", 14, "bold"), fg=mau)
+            self.lbl_dem_lo[ma].pack(side="left", padx=(0, 28))
+        self._hien_dem(0, 0, 0)
 
         self.tien_do = ttk.Progressbar(k, maximum=100)
         self.tien_do.pack(fill="x", pady=(8, 0))
@@ -450,6 +466,12 @@ class UngDung:
         self.nhat_ky.configure(yscrollcommand=thanh.set)
         self.nhat_ky.pack(side="left", fill="both", expand=True)
         thanh.pack(side="right", fill="y")
+
+    def _hien_dem(self, ok, loi, tong):
+        """Bộ đếm lớn: thành công / thất bại / còn lại của cả lô."""
+        self.lbl_dem_lo["ok"].config(text=f"✔ Thành công: {ok}/{tong}")
+        self.lbl_dem_lo["loi"].config(text=f"✘ Thất bại: {loi}/{tong}", fg="#c00000" if loi else "#999999")
+        self.lbl_dem_lo["con"].config(text=f"Còn lại: {tong - ok - loi}")
 
     def ghi(self, chu):
         self.nhat_ky.configure(state="normal")
@@ -569,39 +591,68 @@ class UngDung:
                 messagebox.showerror("Không tạo được thư mục", str(e))
                 return
         self.luu_cai_dat()
+        self._dat_loi([], None)
+        self._khoi_dong(list(self.ds_file), ra, cd)
 
+    def _dat_loi(self, ds, lo):
+        self.ds_loi, self.lo_loi = ds, lo
+        self.nut_lai.config(text="Chạy lại file lỗi" + (f" ({len(ds)})" if ds else ""),
+                            state="normal" if ds and not self.dang_chay else "disabled")
+
+    def chay_lai_loi(self):
+        """Chỉ xuất các bản còn thiếu, đúng cài đặt, ngày giờ và tên của lô trước."""
+        if self.dang_chay or self.dang_cap_nhat or not self.ds_loi:
+            return
+        ra, cd = self.lo_loi[:2]
+        self._khoi_dong(list(dict.fromkeys(d["vao"] for d in self.ds_loi)), ra, cd, list(self.ds_loi))
+
+    def _khoi_dong(self, *viec):
         self.dang_chay, self.yeu_cau_dung = True, False
+        self.nut_lai.config(state="disabled")
         self.nut_chay.config(state="disabled")
         self.nut_dung.config(state="normal")
         self.tien_do["value"] = 0
-        threading.Thread(target=self._lam_viec, daemon=True, args=(list(self.ds_file), ra, cd)).start()
+        threading.Thread(target=self._lam_viec, daemon=True, args=viec).start()
 
     def dung(self):
         self.yeu_cau_dung = True
         self.lbl_trang_thai.config(text="Đang dừng...")
 
-    def _lam_viec(self, ds, ra, cd):
+    def _lam_viec(self, ds, ra, cd, lai=None):
         try:
-            self._xu_ly_lo(ds, ra, cd)
+            self._xu_ly_lo(ds, ra, cd, lai)
         except Exception as e:
             self.hang_doi.put(("log", f"✘ Lỗi xử lý: {e}"))
-            self.hang_doi.put(("xong", "Có lỗi"))
+            self.hang_doi.put(("xong", "Có lỗi", lai or [], self.lo_loi if lai else None))
 
-    def _xu_ly_lo(self, ds, ra, cd):
+    def _xu_ly_lo(self, ds, ra, cd, lai=None):
+        """lai = danh sách bản lỗi cần chạy lại (None = chạy cả lô mới)."""
         gui = self.hang_doi.put
         cd = dict(cd, iphone=True, xoa_meta=True, xoa_sei=cd["xoa_dau_vet"], ma_hoa_am=cd["xoa_dau_vet"])
         so_ban = max(1, int(cd["so_ban"]))
-        tong = len(ds) * so_ban
+        ban = {v: [d for d in lai if d["vao"] == v] if lai else
+               [{"vao": v, "k": k, "co_dinh": None, "file_ra": None} for k in range(1, so_ban + 1)] for v in ds}
+        tong = sum(map(len, ban.values()))
+        ds_loi, da_lam = [], set()
+        dung = lambda: self.yeu_cau_dung
+        # chạy lại: đếm tiếp trên cả lô cũ, file chưa chạy lại vẫn tính là thất bại
+        tong_lo, ok_cu = self.lo_loi[2:] if lai else (tong, 0)
+
+        def bao_dem():
+            ok = xong - loi
+            gui(("dem", ok_cu + ok, len(lai) - ok if lai else loi, tong_lo))
         xong = loi = sot = 0
         da_dung = set()
-        gui(("log", f"Bắt đầu: {len(ds)} file × {so_ban} bản = {tong} file"))
+        bao_dem()
+        gui(("log", f"Chạy lại {tong} file lỗi" if lai else
+                    f"Bắt đầu: {len(ds)} file × {so_ban} bản = {tong} file"))
         lo, da_doc = None, {}
 
         def doc(p):
             tt = xl.doc_thong_tin(p, self.ffprobe)
             return xl.bo_tieng(tt) if cd["tat_tieng"] and not xl.la_anh(p) else tt
 
-        if cd["ca_lo"]:
+        if cd["ca_lo"] and not lai:
             gui(("trang_thai", "Đang đọc độ dài video để xếp giờ quay..."))
             dai = []
             for p in ds:
@@ -616,6 +667,7 @@ class UngDung:
             if bao:
                 gui(("log", "⚠ " + bao))
             lo = {"may": may, "ios": ios, "moc": moc, "thu_tu": 0, "so_img": random.randint(1000, 9500)}
+            cd.update(iphone_model=may, ios=ios)   # chạy lại file lỗi vẫn dùng đúng máy này
             gui(("log", f"Cả lô dùng chung: {may} iOS {ios}"))
         for vao in ds:
             if self.yeu_cau_dung:
@@ -630,30 +682,38 @@ class UngDung:
             try:
                 if not anh and (not self.ffmpeg or not self.ffprobe):
                     raise ValueError("Video cần ffmpeg và ffprobe")
-                tt = da_doc.get(vao) or doc(vao)
+                tt = da_doc.get(vao) or xl.thu_lai(doc, vao, dung=dung)
                 os.makedirs(thu_muc, exist_ok=True)
             except Exception as e:
-                gui(("log", f"✘ {ten}: {e}"))
+                gui(("log", f"✘ {ten}: {self._ly_do(e)}"))
                 gui(("ket_qua", vao, "✘ lỗi đọc", "loi"))
-                loi += so_ban
-                xong += so_ban
+                for d in ban[vao]:
+                    da_lam.add((vao, d["k"]))
+                    ds_loi.append(dict(d, ly_do=self._ly_do(e)))
+                loi += len(ban[vao])
+                xong += len(ban[vao])
                 gui(("tien_do", xong / tong * 100))
+                bao_dem()
                 continue
             thanh_cong = 0
-            for k in range(1, so_ban + 1):
+            for d in ban[vao]:
                 if self.yeu_cau_dung:
                     break
-                bao = ""
+                k, bao, co_dinh, file_ra = d["k"], "", d["co_dinh"], d["file_ra"]
                 if lo:
                     co_dinh = (lo["may"], lo["ios"], lo["moc"][min(lo["thu_tu"], len(lo["moc"]) - 1)])
                     lo["thu_tu"] += 1
                 try:
-                    if not lo:
+                    if not co_dinh:
                         *co_dinh, bao = xl.chon_bo(cd, 0 if anh else tt["thoi_luong"])
                     may, ios, luc = co_dinh
                     if bao:
                         gui(("log", f"⚠ {ten}: {bao}"))
-                    if lo and cd["dat_ten"] == xl.KIEU_TEN[2]:
+                    if d.get("do") and os.path.exists(file_ra):
+                        xl.thu_lai(os.remove, file_ra, dung=dung)
+                    if file_ra and not os.path.exists(file_ra):
+                        da_dung.add(file_ra.lower())   # giữ tên đã dành từ lần trước
+                    elif lo and cd["dat_ten"] == xl.KIEU_TEN[2]:
                         file_ra, so = xl.ten_img_lien(thu_muc, lo["so_img"], duoi, da_dung)
                         lo["so_img"] = so + random.randint(1, 4)
                     else:
@@ -662,7 +722,7 @@ class UngDung:
                     gui(("trang_thai", f"Đang xử lý {xong + 1}/{tong}: {ten} → {ten_ra}"))
                     if anh:
                         xuat_anh(vao, file_ra, tt, may, ios, luc, cd["xoa_dau_vet"], cd["kiem_tra"],
-                                 cd["chat_luong_jpg"] if cd["chuyen_jpg"] else None)
+                                 cd["chat_luong_jpg"] if cd["chuyen_jpg"] else None, dung)
                         mo_ta = f"{may} iOS {ios} {luc:%d/%m/%Y %H:%M:%S}"
                         them = "   ✔ EXIF khớp" if cd["kiem_tra"] else ""
                         if cd["chuyen_jpg"]:
@@ -681,19 +741,47 @@ class UngDung:
                     self.file_ra.setdefault(vao, []).append(file_ra)
                     gui(("log", f"✔ {ten_ra}   {mo_ta}{them}"))
                 except Exception as e:
+                    if self.yeu_cau_dung:
+                        break
                     loi += 1
-                    gui(("log", f"✘ {ten} (bản {k}): {e}"))
+                    # file bị giữ quá lâu thì bản dở cũng chưa xoá được -> nhớ lại để xoá khi chạy lại
+                    do = bool(file_ra) and not isinstance(e, FileExistsError) and os.path.exists(file_ra)
+                    if do:
+                        gui(("log", f"   ⚠ Chưa xoá được bản dở {os.path.basename(file_ra)}, đừng dùng file này"))
+                    ds_loi.append(dict(d, co_dinh=co_dinh, file_ra=file_ra, do=do, ly_do=self._ly_do(e)))
+                    gui(("log", f"✘ {ten} (bản {k}): {self._ly_do(e)}"))
+                da_lam.add((vao, k))
                 xong += 1
                 gui(("tien_do", xong / tong * 100))
+                bao_dem()
+            thieu = sum(d["vao"] == vao for d in ds_loi)
             if thanh_cong:
-                gui(("ket_qua", vao, f"✔ {thanh_cong}/{so_ban}", "xong"))
+                du = so_ban - thieu if lai else thanh_cong
+                gui(("ket_qua", vao, f"{'⚠' if thieu else '✔'} {du}/{so_ban}", "canh_bao" if thieu else "xong"))
             elif not self.yeu_cau_dung:
                 gui(("ket_qua", vao, "✘ lỗi", "loi"))
         kt = "Đã dừng." if self.yeu_cau_dung else "XONG!"
         noi = f"thư mục '{THU_MUC_CON}' cạnh từng file" if cd["canh_goc"] else ra
+        if lai:   # dừng giữa chừng: các bản chưa kịp chạy lại vẫn nằm trong danh sách lỗi
+            ds_loi += [d for d in lai if (d["vao"], d["k"]) not in da_lam]
         gui(("log", f"{kt} Thành công {xong - loi}/{tong} file"
-                    + (f" ({sot} file còn sót chữ ký)" if sot else "") + f". Lưu ở: {noi}\n"))
-        gui(("xong", kt))
+                    + (f" ({sot} file còn sót chữ ký)" if sot else "") + f". Lưu ở: {noi}"))
+        if ds_loi:
+            gui(("log", f"CÒN {len(ds_loi)} FILE LỖI, chưa có bản xuất (file gốc vẫn nguyên):"))
+            for d in ds_loi:
+                gui(("log", f"   • {os.path.basename(d['vao'])}" + (f" (bản {d['k']})" if so_ban > 1 else "")
+                            + f": {d['ly_do']}"))
+            gui(("log", "Bấm “Chạy lại file lỗi” để chỉ xuất các file này."))
+        gui(("log", ""))
+        gui(("xong", kt + (f" Còn {len(ds_loi)} file lỗi" if ds_loi else ""), ds_loi,
+             (ra, cd, tong_lo, ok_cu + xong - loi)))
+
+    @staticmethod
+    def _ly_do(e):
+        if isinstance(e, PermissionError):
+            return (f"file đang bị chương trình khác giữ hoặc không có quyền: {os.path.basename(e.filename or '')}"
+                    " (thử đóng thư mục kết quả, phần mềm xem video)")
+        return str(e) or type(e).__name__
 
     def _xuat_video(self, vao, file_ra, tt, cd, co_dinh, xong, tong):
         gui = self.hang_doi.put
@@ -701,17 +789,18 @@ class UngDung:
         ok, loi = xl.xuat(lenh, tt["thoi_luong"],
                           lambda r: gui(("tien_do", (xong + r) / tong * 100)),
                           lambda: self.yeu_cau_dung)
+        dung = lambda: self.yeu_cau_dung
         try:
             if not ok:
                 raise ValueError(loi or "FFmpeg không xuất được video")
             if tt["codec"] == "hevc" and (cd["xoa_sei"] or tt["dolby"]):
-                xl.don_hevc(file_ra, cd["xoa_sei"] and not tt["hdr"], tt["dolby"])
-            xl.va_file(file_ra, luc)
+                xl.thu_lai(xl.don_hevc, file_ra, cd["xoa_sei"] and not tt["hdr"], tt["dolby"], dung=dung)
+            xl.thu_lai(xl.va_file, file_ra, luc, dung=dung)
             may, ios, _ = co_dinh
-            con = xl.kiem_tra_video(file_ra, tt, may, ios, luc, self.ffprobe, loi, cd["kiem_tra"])
+            con = xl.thu_lai(xl.kiem_tra_video, file_ra, tt, may, ios, luc, self.ffprobe, loi, cd["kiem_tra"], dung=dung)
         except Exception:
             try:
-                os.remove(file_ra)   # không để lại file hỏng hoặc sai thông tin
+                xl.thu_lai(os.remove, file_ra)   # không để lại file hỏng hoặc sai thông tin
             except OSError:
                 pass
             raise
@@ -732,6 +821,8 @@ class UngDung:
                     self.ghi(goi[1])
                 elif loai == "trang_thai":
                     self.lbl_trang_thai.config(text=goi[1])
+                elif loai == "dem":
+                    self._hien_dem(*goi[1:])
                 elif loai == "tien_do":
                     self.tien_do["value"] = goi[1]
                 elif loai == "ban_moi":
@@ -752,6 +843,7 @@ class UngDung:
                     self.nut_chay.config(state="normal")
                     self.nut_dung.config(state="disabled")
                     self.lbl_trang_thai.config(text=goi[1])
+                    self._dat_loi(goi[2], goi[3])
         except queue.Empty:
             pass
         self.root.after(100, self._doc_hang_doi)
@@ -768,6 +860,7 @@ class UngDung:
 
 
 if __name__ == "__main__":
+    bieu_tuong.truoc_khi_mo()
     root = TkinterDnD.Tk() if CO_KEO_THA else tk.Tk()
     UngDung(root)
     root.mainloop()

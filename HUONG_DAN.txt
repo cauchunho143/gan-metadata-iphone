@@ -18,6 +18,15 @@ Xuất ảnh
   4. Bấm “BẮT ĐẦU”. Bấm đúp vào một dòng để so sánh metadata gốc
      và các bản xuất. Dùng “Kiểm tra file…” để mở file khác.
 
+Khi có file lỗi
+  • Dòng chữ lớn dưới nút BẮT ĐẦU cho biết số file thành công, thất
+    bại và còn lại của cả lô.
+  • Nếu file đang bị chương trình khác giữ (diệt virus, File Explorer),
+    tool tự chờ và thử lại khoảng 10 giây trước khi báo lỗi.
+  • File lỗi không có bản xuất, file gốc vẫn nguyên. Cuối lô có danh
+    sách file lỗi; bấm “Chạy lại file lỗi” để chỉ xuất các file đó,
+    giữ đúng máy, ngày giờ và tên đã dành.
+
 Chọn máy và cập nhật
   • Có iPhone 11 đến các máy mới nhất. Khi chọn máy, tool tự lấy bản
     iOS mới nhất hợp với máy và ngày quay; bạn vẫn đổi được.

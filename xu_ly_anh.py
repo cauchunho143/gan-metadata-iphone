@@ -4,6 +4,7 @@
 import io
 import os
 import struct
+import time
 import zlib
 from pathlib import Path
 
@@ -23,6 +24,24 @@ DINH_DANG = {".heic": "HEIF", ".heif": "HEIF", ".jpg": "JPEG", ".jpeg": "JPEG", 
 DUOI_ANH = tuple(DINH_DANG)
 DUOI_HEIC = (".heic", ".heif")
 IFD_EXIF = 0x8769
+
+
+CHO_THU_LAI = (0.3, 0.7, 1.5, 3, 5)   # giây chờ trước mỗi lần thử lại
+
+
+def thu_lai(viec, *a, dung=None, **k):
+    """Chạy viec(*a, **k). File đang bị chương trình khác giữ (diệt virus, File Explorer...)
+    -> chờ rồi thử lại, tổng cộng khoảng 10 giây. Lỗi khác thì báo ngay."""
+    for cho in CHO_THU_LAI:
+        try:
+            return viec(*a, **k)
+        except PermissionError:
+            het = time.monotonic() + cho
+            while time.monotonic() < het:
+                if dung and dung():
+                    raise
+                time.sleep(0.1)
+    return viec(*a, **k)
 
 
 def la_anh(p):
@@ -283,10 +302,10 @@ def _nen_jpg(b, chat_luong):
         return ra.getvalue()
 
 
-def xuat_anh(vao, ra, tt, may, ios, luc, don=True, kiem_tra=True, jpg=None):
+def xuat_anh(vao, ra, tt, may, ios, luc, don=True, kiem_tra=True, jpg=None, dung=None):
     """Tạo bản mới, không ghi đè. Chỉ xoá file do chính lần gọi này tạo khi lỗi.
     jpg = chất lượng (1-95) nếu muốn chuyển sang JPG, None = giữ nguyên định dạng."""
-    b = Path(vao).read_bytes()
+    b = thu_lai(Path(vao).read_bytes, dung=dung)
     if jpg:
         nen = _nen_jpg(b, jpg)
         # Ảnh vốn là JPG mà nén lại không nhẹ hơn thì giữ nguyên dữ liệu hình gốc.
@@ -307,11 +326,11 @@ def xuat_anh(vao, ra, tt, may, ios, luc, don=True, kiem_tra=True, jpg=None):
         with f:
             f.write(moi)
         if kiem_tra:
-            doc = doc_anh(ra, kiem_tra=True)
+            doc = thu_lai(doc_anh, ra, kiem_tra=True, dung=dung)
             if (any(doc[k] != tt[k] for k in ("codec", "rong", "cao", "huong", "alpha"))
                     or any(doc["tags"].get(k) != v for k, v in ex.items() if k != IFD_EXIF)
                     or any(doc["exif"].get(k) != v for k, v in ex[IFD_EXIF].items())):
                 raise ValueError("Ảnh xuất không khớp thông tin EXIF hoặc kích thước dự kiến")
     except BaseException:
-        os.remove(ra)
+        thu_lai(os.remove, ra)
         raise

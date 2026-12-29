@@ -15,7 +15,7 @@ import time
 import urllib.parse
 import urllib.request
 
-PHIEN_BAN = "1.0.0"
+PHIEN_BAN = "1.0.1"
 KHO = "cauchunho143/gan-metadata-iphone"            # "ten_tai_khoan/ten_kho" trên GitHub
 NHANH = "main"
 THU_MUC = os.path.dirname(os.path.abspath(__file__))
